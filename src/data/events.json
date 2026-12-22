@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "events": [
+    {
+      "id": "event-sample",
+      "name": "サンプルピックアップ",
+      "targetPokemonIds": ["0025-0", "0132-0"]
+    }
+  ]
+}
