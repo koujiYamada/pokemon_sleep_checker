@@ -162,31 +162,56 @@ export const PokemonCard: React.FC<Props> = ({
             }}
           >
             {[1, 2, 3, 4, 5].map((star) => {
-              const style = visibleStyles.find((s) => s.star === star);
+              const style = pokemon.styles.find((s) => s.star === star);
               if (!style) {
                 return <span key={star} aria-hidden="true" />;
               }
 
               const key = makeStyleKey(pokemon.id, style.id);
               const checked = collectedSet.has(key);
+              const isAvailableInField =
+                selectedFieldId === "all" ||
+                style.fields.includes(selectedFieldId);
 
               return (
                 <button
                   key={style.id}
                   type="button"
+                  disabled={!isAvailableInField}
                   aria-pressed={checked}
+                  title={
+                    isAvailableInField
+                      ? undefined
+                      : checked
+                        ? "収集済み（このフィールドでは出現しません）"
+                        : "このフィールドでは出現しません"
+                  }
                   onClick={() => handleToggle(style)}
                   style={{
                     width: 50,
                     padding: "5px 0",
                     textAlign: "center",
                     borderRadius: 999,
-                    border: "1px solid #0969da",
-                    background: checked ? "#0969da" : "#fff",
-                    color: checked ? "#fff" : "#0969da",
+                    border: !isAvailableInField
+                      ? "1px solid #d0d7de"
+                      : "1px solid #0969da",
+                    background: !isAvailableInField
+                      ? checked
+                        ? "#d0d7de"
+                        : "#f6f8fa"
+                      : checked
+                        ? "#0969da"
+                        : "#fff",
+                    color: !isAvailableInField
+                      ? checked
+                        ? "#57606a"
+                        : "#8c959f"
+                      : checked
+                        ? "#fff"
+                        : "#0969da",
                     fontWeight: 600,
                     fontSize: 13,
-                    cursor: "pointer",
+                    cursor: isAvailableInField ? "pointer" : "not-allowed",
                   }}
                 >
                   ★{style.star}
