@@ -53,14 +53,5 @@ export type StoragePayload = {
   collectedKeys: string[];
 };
 
-export type PendingUncheck = {
-  key: string;
-  pokemonId: string;
-  pokemonName: string;
-  styleId: string;
-  star: number;
-  styleName?: string;
-};
-
 export const makeStyleKey = (pokemonId: string, styleId: string): string =>
   `${pokemonId}:${styleId}`;

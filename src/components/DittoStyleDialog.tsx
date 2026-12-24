@@ -10,19 +10,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useLastValue } from "@/hooks/use-last-value";
+import { cn } from "@/lib/utils";
 import {
   makeStyleKey,
-  type PendingUncheck,
   type PokemonDef,
-  type SleepStyleDef,
 } from "../lib/types";
 
 type Props = {
   pokemon: PokemonDef | null;
   selectedFieldId: string;
   collectedSet: Set<string>;
-  onCheck: (key: string) => void;
-  onRequestUncheck: (target: PendingUncheck) => void;
+  inputMode: boolean;
+  onToggle: (key: string) => void;
   onClose: () => void;
 };
 
@@ -30,27 +29,11 @@ export const DittoStyleDialog: React.FC<Props> = ({
   pokemon,
   selectedFieldId,
   collectedSet,
-  onCheck,
-  onRequestUncheck,
+  inputMode,
+  onToggle,
   onClose,
 }) => {
   const shown = useLastValue(pokemon);
-
-  const handleToggle = (target: PokemonDef, style: SleepStyleDef) => {
-    const key = makeStyleKey(target.id, style.id);
-    if (collectedSet.has(key)) {
-      onRequestUncheck({
-        key,
-        pokemonId: target.id,
-        pokemonName: target.name,
-        styleId: style.id,
-        star: style.star,
-        styleName: style.name,
-      });
-    } else {
-      onCheck(key);
-    }
-  };
 
   const visibleStyles = shown
     ? selectedFieldId === "all"
@@ -88,6 +71,7 @@ export const DittoStyleDialog: React.FC<Props> = ({
                 </DialogTitle>
                 <DialogDescription className="text-xs tabular-nums">
                   収集状況: {collectedCount}/{visibleStyles.length}
+                  {!inputMode && "（参照モード）"}
                 </DialogDescription>
               </div>
               <DialogClose asChild>
@@ -98,12 +82,24 @@ export const DittoStyleDialog: React.FC<Props> = ({
             <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-4">
               {visibleStyles.map((style) => (
                 <li key={style.id}>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-data-checked:border-primary/40 has-data-checked:bg-primary/5">
+                  <label
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg border p-3 transition-colors has-data-checked:border-primary/40 has-data-checked:bg-primary/5",
+                      inputMode
+                        ? "cursor-pointer hover:bg-muted/50"
+                        : "cursor-default"
+                    )}
+                  >
                     <Checkbox
                       checked={collectedSet.has(
                         makeStyleKey(shown.id, style.id)
                       )}
-                      onCheckedChange={() => handleToggle(shown, style)}
+                      aria-readonly={!inputMode || undefined}
+                      tabIndex={inputMode ? undefined : -1}
+                      onCheckedChange={() => {
+                        if (inputMode)
+                          onToggle(makeStyleKey(shown.id, style.id));
+                      }}
                     />
                     <span className="flex min-w-0 flex-wrap items-baseline gap-2 font-medium">
                       <span className="text-primary">★{style.star}</span>

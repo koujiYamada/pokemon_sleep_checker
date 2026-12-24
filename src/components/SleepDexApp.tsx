@@ -3,19 +3,12 @@ import {
   ChartBarIcon,
   ChevronRightIcon,
   DownloadIcon,
+  EyeIcon,
   MenuIcon,
+  PencilIcon,
   UploadIcon,
 } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
@@ -39,7 +33,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useLastValue } from "@/hooks/use-last-value";
 import { cn } from "@/lib/utils";
 import {
   SLEEP_TYPE_LABELS,
@@ -47,7 +40,6 @@ import {
   makeStyleKey,
   type EventDef,
   type MasterData,
-  type PendingUncheck,
   type PokemonDef,
   type SleepType,
   type StoragePayload,
@@ -101,15 +93,13 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
   const [onlyEventTargets, setOnlyEventTargets] = useState<boolean>(false);
   const [onlyUncollected, setOnlyUncollected] = useState<boolean>(false);
   const [rankingOpen, setRankingOpen] = useState<boolean>(false);
-  const [pendingUncheck, setPendingUncheck] = useState<PendingUncheck | null>(
-    null
-  );
+  // 誤操作防止のため、起動時は常に参照モード（入力不可）
+  const [inputMode, setInputMode] = useState<boolean>(false);
   const [activeStyleDialogPokemonId, setActiveStyleDialogPokemonId] = useState<
     string | null
   >(null);
   const [selectedSleepType, setSelectedSleepType] = useState<"all" | SleepType>("all");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const shownUncheck = useLastValue(pendingUncheck);
 
   useEffect(() => {
     setCollectedSet(loadInitialKeys());
@@ -269,23 +259,14 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
     collectedSet,
   ]);
 
-  const handleCheck = (key: string) => {
+  const toggleCollected = (key: string) => {
+    if (!inputMode) return;
     setCollectedSet((prev) => {
       const next = new Set(prev);
-      next.add(key);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
-  };
-
-  const confirmUncheck = () => {
-    if (!pendingUncheck) return;
-    const targetKey = pendingUncheck.key;
-    setCollectedSet((prev) => {
-      const next = new Set(prev);
-      next.delete(targetKey);
-      return next;
-    });
-    setPendingUncheck(null);
   };
 
   const exportJson = () => {
@@ -354,9 +335,17 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
   return (
     <div className="mx-auto max-w-4xl px-3 pb-10 sm:px-4">
       <header className="flex items-center justify-between py-3">
-        <h1 className="text-lg font-bold tracking-tight">
-          ポケスリ寝顔トラッカー
-        </h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-bold tracking-tight">
+            ポケスリ寝顔トラッカー
+          </h1>
+          {inputMode && (
+            <Badge className="bg-amber-100 text-amber-900">
+              <PencilIcon />
+              入力モード
+            </Badge>
+          )}
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon" aria-label="メニュー">
@@ -364,6 +353,11 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setInputMode((prev) => !prev)}>
+              {inputMode ? <EyeIcon /> : <PencilIcon />}
+              {inputMode ? "参照モードに戻す" : "入力モードにする"}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={exportJson}>
               <DownloadIcon />
               Export
@@ -542,8 +536,8 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
             selectedFieldId={selectedFieldId}
             collectedSet={collectedSet}
             isEventTarget={eventPokemonSet.has(pokemon.id)}
-            onCheck={handleCheck}
-            onRequestUncheck={setPendingUncheck}
+            inputMode={inputMode}
+            onToggle={toggleCollected}
             onOpenStyleDialog={(target: PokemonDef) =>
               setActiveStyleDialogPokemonId(target.id)
             }
@@ -560,8 +554,8 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
         pokemon={activeStyleDialogPokemon}
         selectedFieldId={selectedFieldId}
         collectedSet={collectedSet}
-        onCheck={handleCheck}
-        onRequestUncheck={setPendingUncheck}
+        inputMode={inputMode}
+        onToggle={toggleCollected}
         onClose={() => setActiveStyleDialogPokemonId(null)}
       />
 
@@ -607,33 +601,6 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
           )}
         </DialogContent>
       </Dialog>
-
-      <AlertDialog
-        open={pendingUncheck !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingUncheck(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>収集済みを取り消しますか？</AlertDialogTitle>
-            {shownUncheck && (
-              <AlertDialogDescription>
-                <strong>{shownUncheck.pokemonName}</strong>（
-                {shownUncheck.pokemonId}）の <strong>★{shownUncheck.star}</strong>
-                {shownUncheck.styleName ? `「${shownUncheck.styleName}」` : ""}{" "}
-                を未収集に戻します。
-              </AlertDialogDescription>
-            )}
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>キャンセル</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmUncheck}>
-              未収集に戻す
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

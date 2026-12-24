@@ -7,7 +7,6 @@ import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import {
   makeStyleKey,
-  type PendingUncheck,
   type PokemonDef,
   type SleepStyleDef,
 } from "../lib/types";
@@ -17,8 +16,8 @@ type Props = {
   selectedFieldId: string;
   collectedSet: Set<string>;
   isEventTarget: boolean;
-  onCheck: (key: string) => void;
-  onRequestUncheck: (target: PendingUncheck) => void;
+  inputMode: boolean;
+  onToggle: (key: string) => void;
   onOpenStyleDialog: (pokemon: PokemonDef) => void;
 };
 
@@ -40,8 +39,8 @@ export const PokemonCard: React.FC<Props> = ({
   selectedFieldId,
   collectedSet,
   isEventTarget,
-  onCheck,
-  onRequestUncheck,
+  inputMode,
+  onToggle,
   onOpenStyleDialog,
 }) => {
   const useDialogInput =
@@ -58,22 +57,6 @@ export const PokemonCard: React.FC<Props> = ({
 
   const isComplete =
     visibleStyles.length > 0 && collectedCount === visibleStyles.length;
-
-  const handleToggle = (style: SleepStyleDef) => {
-    const key = makeStyleKey(pokemon.id, style.id);
-    if (collectedSet.has(key)) {
-      onRequestUncheck({
-        key,
-        pokemonId: pokemon.id,
-        pokemonName: pokemon.name,
-        styleId: style.id,
-        star: style.star,
-        styleName: style.name,
-      });
-    } else {
-      onCheck(key);
-    }
-  };
 
   return (
     <article
@@ -130,11 +113,19 @@ export const PokemonCard: React.FC<Props> = ({
                         ? "収集済み（このフィールドでは出現しません）"
                         : "このフィールドでは出現しません"
                   }
-                  onPressedChange={() => handleToggle(style)}
+                  aria-disabled={
+                    isAvailableInField && !inputMode ? true : undefined
+                  }
+                  tabIndex={isAvailableInField && !inputMode ? -1 : undefined}
+                  onPressedChange={() => {
+                    if (inputMode) onToggle(key);
+                  }}
                   className={cn(
                     "min-w-0 rounded-full px-0 font-semibold",
                     isAvailableInField
-                      ? "border-primary/50 text-primary hover:bg-primary/10 hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/85"
+                      ? inputMode
+                        ? "border-primary/50 text-primary hover:bg-primary/10 hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/85"
+                        : "cursor-default border-primary/50 text-primary hover:bg-transparent hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary"
                       : "border-dashed text-muted-foreground disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-60 hover:bg-transparent hover:text-muted-foreground data-[state=on]:border-solid data-[state=on]:bg-input"
                   )}
                 >
