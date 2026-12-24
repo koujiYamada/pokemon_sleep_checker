@@ -349,20 +349,26 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
           <Select value={selectedFieldId} onValueChange={setSelectedFieldId}>
             <SelectTrigger
               aria-label="フィールド"
-              className="col-span-2 w-full sm:w-auto"
+              className="col-span-2 w-full sm:w-auto *:data-[slot=select-value]:flex-1"
             >
               <SelectValue>
-                {currentFieldName}（{currentStat.rate}%・残
-                {currentStat.uncollected}）
+                <span>{currentFieldName}</span>
+                <span className="ml-auto tabular-nums">{currentStat.rate}%</span>
               </SelectValue>
             </SelectTrigger>
             <SelectContent position="popper">
-              <SelectItem value="all">
-                全フィールド（{overallStat.rate}%・残{overallStat.uncollected}）
+              <SelectItem value="all" className="*:[span]:last:flex-1">
+                <span>全フィールド</span>
+                <span className="ml-auto tabular-nums">{overallStat.rate}%</span>
               </SelectItem>
               {fieldStats.map((f) => (
-                <SelectItem key={f.fieldId} value={f.fieldId}>
-                  {f.fieldName}（{f.rate}%・残{f.uncollected}）
+                <SelectItem
+                  key={f.fieldId}
+                  value={f.fieldId}
+                  className="*:[span]:last:flex-1"
+                >
+                  <span>{f.fieldName}</span>
+                  <span className="ml-auto tabular-nums">{f.rate}%</span>
                 </SelectItem>
               ))}
             </SelectContent>
