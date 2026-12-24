@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChartBarIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   DownloadIcon,
   EyeIcon,
   MenuIcon,
   PencilIcon,
+  SlidersHorizontalIcon,
   UploadIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +97,9 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
   const [rankingOpen, setRankingOpen] = useState<boolean>(false);
   // 誤操作防止のため、起動時は常に参照モード（入力不可）
   const [inputMode, setInputMode] = useState<boolean>(false);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(true);
+  // 開いた直後の位置。ここから一定以上スクロールしたら自動で閉じる
+  const filtersBaseScrollYRef = useRef<number | null>(null);
   const [activeStyleDialogPokemonId, setActiveStyleDialogPokemonId] = useState<
     string | null
   >(null);
@@ -115,6 +120,27 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [collectedSet, hydrated]);
+
+  // スクロールを始めたら絞り込みカードを自動で閉じる
+  useEffect(() => {
+    if (!filtersOpen) return;
+    // 開閉による高さ変化でブラウザがスクロール位置を補正することがあるため、
+    // レイアウトが落ち着いてから基準位置を取る
+    filtersBaseScrollYRef.current = null;
+    const timer = window.setTimeout(() => {
+      filtersBaseScrollYRef.current = window.scrollY;
+    }, 250);
+    const onScroll = () => {
+      const base = filtersBaseScrollYRef.current;
+      if (base === null) return;
+      if (Math.abs(window.scrollY - base) > 8) setFiltersOpen(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [filtersOpen]);
 
   const activeEvent = useMemo(
     () => events.find((e) => e.id === selectedEventId) ?? null,
@@ -332,201 +358,248 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
   const currentStat = currentFieldStat ?? overallStat;
   const currentFieldName = currentFieldStat?.fieldName ?? "全フィールド";
 
+  // 閉じているときに見せる絞り込み条件の要約
+  const filterSummary = [
+    currentFieldName,
+    selectedSleepType !== "all" ? SLEEP_TYPE_LABELS[selectedSleepType] : null,
+    activeEvent?.name ?? null,
+    onlyEventTargets ? "PU対象のみ" : null,
+    onlyUncollected ? "未収集ありのみ" : null,
+  ]
+    .filter(Boolean)
+    .join("・");
+
   return (
     <div className="mx-auto max-w-4xl px-3 pb-10 sm:px-4">
-      <header className="flex items-center justify-between py-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-lg font-bold tracking-tight">
-            ポケスリ寝顔トラッカー
-          </h1>
-          {inputMode && (
-            <Badge className="bg-amber-100 text-amber-900">
-              <PencilIcon />
-              入力モード
-            </Badge>
-          )}
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="メニュー">
-              <MenuIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setInputMode((prev) => !prev)}>
-              {inputMode ? <EyeIcon /> : <PencilIcon />}
-              {inputMode ? "参照モードに戻す" : "入力モードにする"}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={exportJson}>
-              <DownloadIcon />
-              Export
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
-              <UploadIcon />
-              Import
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json"
-          onChange={importJson}
-          className="hidden"
-          tabIndex={-1}
-          aria-hidden="true"
-        />
-      </header>
-
-      <section className="sticky top-2 z-10 mb-4 space-y-3 rounded-xl border bg-card/95 p-3 shadow-sm backdrop-blur">
-        <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-          <Select value={selectedFieldId} onValueChange={setSelectedFieldId}>
-            <SelectTrigger
-              aria-label="フィールド"
-              className="col-span-2 w-full sm:w-auto *:data-[slot=select-value]:flex-1"
-            >
-              <SelectValue>
-                <span>{currentFieldName}</span>
-                <span className="ml-auto tabular-nums">{currentStat.rate}%</span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectItem value="all" className="*:[span]:last:flex-1">
-                <span>全フィールド</span>
-                <span className="ml-auto tabular-nums">{overallStat.rate}%</span>
-              </SelectItem>
-              {fieldStats.map((f) => (
-                <SelectItem
-                  key={f.fieldId}
-                  value={f.fieldId}
-                  className="*:[span]:last:flex-1"
-                >
-                  <span>{f.fieldName}</span>
-                  <span className="ml-auto tabular-nums">{f.rate}%</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={selectedSleepType}
-            onValueChange={(value) =>
-              setSelectedSleepType(value as "all" | SleepType)
-            }
-          >
-            <SelectTrigger aria-label="睡眠タイプ" className="w-full sm:w-auto">
-              <SelectValue>
-                {selectedSleepType === "all"
-                  ? "全睡眠タイプ"
-                  : SLEEP_TYPE_LABELS[selectedSleepType]}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectItem value="all">全睡眠タイプ</SelectItem>
-              {SLEEP_TYPE_LIST.map((st) => (
-                <SelectItem key={st} value={st}>
-                  {SLEEP_TYPE_LABELS[st]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={selectedEventId}
-            onValueChange={(value) => {
-              setSelectedEventId(value);
-              if (value === "none") setOnlyEventTargets(false);
-            }}
-          >
-            <SelectTrigger
-              aria-label="イベント"
-              className="w-full min-w-0 sm:w-auto"
-            >
-              <SelectValue>{activeEvent?.name ?? "イベント未選択"}</SelectValue>
-            </SelectTrigger>
-            <SelectContent position="popper" align="end">
-              <SelectItem value="none">イベント未選択</SelectItem>
-              {events.map((ev) => (
-                <SelectItem key={ev.id} value={ev.id}>
-                  {ev.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <label className="flex h-8 cursor-pointer items-center gap-2 text-sm select-none">
-            <Switch
-              checked={onlyUncollected}
-              onCheckedChange={setOnlyUncollected}
-            />
-            未収集ありのみ
-          </label>
-
-          {activeEvent && (
-            <label className="flex h-8 cursor-pointer items-center gap-2 text-sm select-none">
-              <Switch
-                checked={onlyEventTargets}
-                onCheckedChange={setOnlyEventTargets}
-              />
-              PU対象のみ
-            </label>
-          )}
-
-          {activeEvent && (
-            <Button
-              variant="outline"
-              className="col-span-2 sm:col-span-1"
-              onClick={() => setRankingOpen(true)}
-            >
-              <ChartBarIcon />
-              フィールド別PU集計
-            </Button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {sleepTypeStats.map((st) => (
-            <button
-              key={st.sleepType}
-              type="button"
-              aria-pressed={selectedSleepType === st.sleepType}
-              onClick={() =>
-                setSelectedSleepType((prev) =>
-                  prev === st.sleepType ? "all" : st.sleepType
-                )
-              }
-              className={cn(
-                "cursor-pointer rounded-lg border px-1 py-1.5 text-center leading-tight whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                SLEEP_TYPE_TILE_CLASSES[st.sleepType]
-              )}
-            >
-              <span className="block text-xs font-semibold sm:text-sm">
-                {st.label} {st.rate}%
-              </span>
-              <span className="block text-[11px] opacity-85">
-                {st.collected}/{st.total}・残{st.uncollected}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-            <span className="font-semibold">
-              {currentFieldName} {currentStat.rate}%
-            </span>
-            <span className="text-muted-foreground">
-              {currentStat.collected}/{currentStat.total}・残
-              {currentStat.uncollected}
-            </span>
+      {/* タイトル・メニュー・絞り込みをまとめて上部に固定 */}
+      <div className="sticky top-0 z-10 mb-4 bg-background pb-2">
+        <header className="flex items-center justify-between py-3">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-bold tracking-tight">
+              ポケスリ寝顔トラッカー
+            </h1>
+            {inputMode && (
+              <Badge className="bg-amber-100 text-amber-900">
+                <PencilIcon />
+                入力モード
+              </Badge>
+            )}
           </div>
-          <Progress
-            value={Number(currentStat.rate)}
-            aria-label={`${currentFieldName}の達成率`}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="メニュー">
+                <MenuIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setInputMode((prev) => !prev)}>
+                {inputMode ? <EyeIcon /> : <PencilIcon />}
+                {inputMode ? "参照モードに戻す" : "入力モードにする"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={exportJson}>
+                <DownloadIcon />
+                Export
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
+                <UploadIcon />
+                Import
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            onChange={importJson}
+            className="hidden"
+            tabIndex={-1}
+            aria-hidden="true"
           />
-        </div>
-      </section>
+        </header>
+
+        <section className="rounded-xl border bg-card p-3 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            aria-expanded={filtersOpen}
+            aria-controls="filter-panel"
+            className="-m-1 flex w-[calc(100%+0.5rem)] cursor-pointer items-center gap-2 rounded-lg p-1 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <SlidersHorizontalIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="shrink-0 font-semibold">絞り込み</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              {filterSummary}
+            </span>
+            <ChevronDownIcon
+              className={cn(
+                "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                filtersOpen && "rotate-180"
+              )}
+            />
+          </button>
+
+          <div
+            id="filter-panel"
+            inert={!filtersOpen}
+            className={cn(
+              "grid transition-[grid-template-rows] duration-200 ease-out",
+              filtersOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+            )}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <div className="space-y-3 px-0.5 pt-3 pb-0.5">
+                <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+                  <Select value={selectedFieldId} onValueChange={setSelectedFieldId}>
+                    <SelectTrigger
+                      aria-label="フィールド"
+                      className="col-span-2 w-full sm:w-auto *:data-[slot=select-value]:flex-1"
+                    >
+                      <SelectValue>
+                        <span>{currentFieldName}</span>
+                        <span className="ml-auto tabular-nums">{currentStat.rate}%</span>
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectItem value="all" className="*:[span]:last:flex-1">
+                        <span>全フィールド</span>
+                        <span className="ml-auto tabular-nums">{overallStat.rate}%</span>
+                      </SelectItem>
+                      {fieldStats.map((f) => (
+                        <SelectItem
+                          key={f.fieldId}
+                          value={f.fieldId}
+                          className="*:[span]:last:flex-1"
+                        >
+                          <span>{f.fieldName}</span>
+                          <span className="ml-auto tabular-nums">{f.rate}%</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={selectedSleepType}
+                    onValueChange={(value) =>
+                      setSelectedSleepType(value as "all" | SleepType)
+                    }
+                  >
+                    <SelectTrigger aria-label="睡眠タイプ" className="w-full sm:w-auto">
+                      <SelectValue>
+                        {selectedSleepType === "all"
+                          ? "全睡眠タイプ"
+                          : SLEEP_TYPE_LABELS[selectedSleepType]}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectItem value="all">全睡眠タイプ</SelectItem>
+                      {SLEEP_TYPE_LIST.map((st) => (
+                        <SelectItem key={st} value={st}>
+                          {SLEEP_TYPE_LABELS[st]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={selectedEventId}
+                    onValueChange={(value) => {
+                      setSelectedEventId(value);
+                      if (value === "none") setOnlyEventTargets(false);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="イベント"
+                      className="w-full min-w-0 sm:w-auto"
+                    >
+                      <SelectValue>{activeEvent?.name ?? "イベント未選択"}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent position="popper" align="end">
+                      <SelectItem value="none">イベント未選択</SelectItem>
+                      {events.map((ev) => (
+                        <SelectItem key={ev.id} value={ev.id}>
+                          {ev.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <label className="flex h-8 cursor-pointer items-center gap-2 text-sm select-none">
+                    <Switch
+                      checked={onlyUncollected}
+                      onCheckedChange={setOnlyUncollected}
+                    />
+                    未収集ありのみ
+                  </label>
+
+                  {activeEvent && (
+                    <label className="flex h-8 cursor-pointer items-center gap-2 text-sm select-none">
+                      <Switch
+                        checked={onlyEventTargets}
+                        onCheckedChange={setOnlyEventTargets}
+                      />
+                      PU対象のみ
+                    </label>
+                  )}
+
+                  {activeEvent && (
+                    <Button
+                      variant="outline"
+                      className="col-span-2 sm:col-span-1"
+                      onClick={() => setRankingOpen(true)}
+                    >
+                      <ChartBarIcon />
+                      フィールド別PU集計
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {sleepTypeStats.map((st) => (
+                    <button
+                      key={st.sleepType}
+                      type="button"
+                      aria-pressed={selectedSleepType === st.sleepType}
+                      onClick={() =>
+                        setSelectedSleepType((prev) =>
+                          prev === st.sleepType ? "all" : st.sleepType
+                        )
+                      }
+                      className={cn(
+                        "cursor-pointer rounded-lg border px-1 py-1.5 text-center leading-tight whitespace-nowrap tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                        SLEEP_TYPE_TILE_CLASSES[st.sleepType]
+                      )}
+                    >
+                      <span className="block text-xs font-semibold sm:text-sm">
+                        {st.label} {st.rate}%
+                      </span>
+                      <span className="block text-[11px] opacity-85">
+                        {st.collected}/{st.total}・残{st.uncollected}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+              <span className="font-semibold">
+                {currentFieldName} {currentStat.rate}%
+              </span>
+              <span className="text-muted-foreground">
+                {currentStat.collected}/{currentStat.total}・残
+                {currentStat.uncollected}
+              </span>
+            </div>
+            <Progress
+              value={Number(currentStat.rate)}
+              aria-label={`${currentFieldName}の達成率`}
+            />
+          </div>
+        </section>
+      </div>
 
       <div className="flex flex-col gap-2">
         {filteredPokemon.map((pokemon) => (
