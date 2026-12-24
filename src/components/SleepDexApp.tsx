@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { DownloadIcon, MenuIcon, UploadIcon } from "lucide-react";
+import {
+  ChartBarIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  MenuIcon,
+  UploadIcon,
+} from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,6 +17,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -87,6 +100,7 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
   const [selectedEventId, setSelectedEventId] = useState<string>("none");
   const [onlyEventTargets, setOnlyEventTargets] = useState<boolean>(false);
   const [onlyUncollected, setOnlyUncollected] = useState<boolean>(false);
+  const [rankingOpen, setRankingOpen] = useState<boolean>(false);
   const [pendingUncheck, setPendingUncheck] = useState<PendingUncheck | null>(
     null
   );
@@ -185,6 +199,33 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
       };
     });
   }, [master, collectedSet]);
+
+  // イベント選択時: フィールド別のPU対象未収集寝顔数（多い順）
+  const eventFieldRanking = useMemo(() => {
+    if (!activeEvent) return [];
+    return master.fields
+      .map((field) => {
+        let total = 0;
+        let uncollected = 0;
+        for (const p of master.pokemon) {
+          if (!eventPokemonSet.has(p.id)) continue;
+          for (const s of p.styles) {
+            if (!s.fields.includes(field.id)) continue;
+            total += 1;
+            if (!collectedSet.has(makeStyleKey(p.id, s.id))) uncollected += 1;
+          }
+        }
+        return { fieldId: field.id, fieldName: field.name, total, uncollected };
+      })
+      .filter((row) => row.uncollected > 0)
+      .sort((a, b) => b.uncollected - a.uncollected || b.total - a.total);
+  }, [master, activeEvent, eventPokemonSet, collectedSet]);
+
+  const selectFieldFromRanking = (fieldId: string) => {
+    setSelectedFieldId(fieldId);
+    setOnlyEventTargets(true);
+    setRankingOpen(false);
+  };
 
   const activeStyleDialogPokemon = useMemo(
     () =>
@@ -437,6 +478,17 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
               PU対象のみ
             </label>
           )}
+
+          {activeEvent && (
+            <Button
+              variant="outline"
+              className="col-span-2 sm:col-span-1"
+              onClick={() => setRankingOpen(true)}
+            >
+              <ChartBarIcon />
+              フィールド別PU集計
+            </Button>
+          )}
         </div>
 
         <div className="grid grid-cols-3 gap-2">
@@ -471,7 +523,7 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
               {currentFieldName} {currentStat.rate}%
             </span>
             <span className="text-muted-foreground">
-              {currentStat.collected}/{currentStat.total}・残り
+              {currentStat.collected}/{currentStat.total}・残
               {currentStat.uncollected}
             </span>
           </div>
@@ -512,6 +564,49 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
         onRequestUncheck={setPendingUncheck}
         onClose={() => setActiveStyleDialogPokemonId(null)}
       />
+
+      <Dialog open={rankingOpen} onOpenChange={setRankingOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>フィールド別PU集計</DialogTitle>
+            <DialogDescription className="sr-only">
+              PU対象の未収集寝顔が多い順のフィールド一覧
+            </DialogDescription>
+          </DialogHeader>
+          {eventFieldRanking.length > 0 ? (
+            <ol className="-mx-1 max-h-[60vh] space-y-1 overflow-y-auto">
+              {eventFieldRanking.map((row, i) => (
+                <li key={row.fieldId}>
+                  <button
+                    type="button"
+                    onClick={() => selectFieldFromRanking(row.fieldId)}
+                    aria-current={
+                      selectedFieldId === row.fieldId ? "true" : undefined
+                    }
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-semibold"
+                  >
+                    <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                      {i + 1}
+                    </span>
+                    <span className="flex-1 truncate">{row.fieldName}</span>
+                    <span className="tabular-nums">
+                      残{row.uncollected}
+                      <span className="text-xs text-muted-foreground">
+                        /{row.total}
+                      </span>
+                    </span>
+                    <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              PU対象の寝顔はすべて収集済みです
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog
         open={pendingUncheck !== null}
