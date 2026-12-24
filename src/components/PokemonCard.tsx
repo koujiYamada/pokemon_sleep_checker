@@ -1,6 +1,11 @@
 import React from "react";
+import { ListChecksIcon } from "lucide-react";
+import { SleepTypeBadge } from "@/components/SleepTypeBadge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
+import { cn } from "@/lib/utils";
 import {
-  SLEEP_TYPE_LABELS,
   makeStyleKey,
   type PendingUncheck,
   type PokemonDef,
@@ -72,95 +77,34 @@ export const PokemonCard: React.FC<Props> = ({
 
   return (
     <article
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "8px 12px",
-        border: "1px solid #d0d7de",
-        borderRadius: 10,
-        padding: "10px 12px",
-        background: isComplete ? "#f6f8fa" : "#fff",
-      }}
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2.5 shadow-xs",
+        isComplete && "bg-muted/60 shadow-none"
+      )}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 6,
-          minWidth: 0,
-        }}
-      >
-        <span
-          style={{
-            fontSize: 12,
-            color: "#57606a",
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <span className="text-xs text-muted-foreground tabular-nums">
           No.{pokemon.dexNo}
         </span>
-        <strong style={{ fontSize: 15 }}>{pokemon.name}</strong>
-        <span
-          style={{
-            fontSize: 11,
-            padding: "2px 6px",
-            borderRadius: 999,
-            background: "#eaeef2",
-            color: "#24292f",
-          }}
-        >
-          {SLEEP_TYPE_LABELS[pokemon.sleepType]}
-        </span>
+        <strong className="text-[15px] font-semibold">{pokemon.name}</strong>
+        <SleepTypeBadge sleepType={pokemon.sleepType} />
         {isEventTarget && (
-          <span
-            style={{
-              fontSize: 11,
-              padding: "2px 6px",
-              borderRadius: 999,
-              background: "#ddf4ff",
-              color: "#0969da",
-            }}
-          >
-            PU対象
-          </span>
+          <Badge className="bg-rose-100 text-rose-800">PU対象</Badge>
         )}
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 8,
-          marginLeft: "auto",
-          maxWidth: "100%",
-        }}
-      >
+      <div className="ml-auto flex max-w-full items-center gap-2">
         <span
-          style={{
-            fontSize: 12,
-            color: "#57606a",
-            fontVariantNumeric: "tabular-nums",
-            minWidth: 36,
-            textAlign: "right",
-          }}
+          className={cn(
+            "min-w-9 text-right text-xs text-muted-foreground tabular-nums",
+            isComplete && "font-semibold text-primary"
+          )}
         >
           {collectedCount}/{visibleStyles.length}
         </span>
 
         {!useDialogInput ? (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(5, 50px)",
-              gap: 6,
-              width: 274,
-              maxWidth: "100%",
-            }}
-          >
+          <div className="grid w-68 grid-cols-5 gap-1.5">
             {[1, 2, 3, 4, 5].map((star) => {
               const style = pokemon.styles.find((s) => s.star === star);
               if (!style) {
@@ -174,11 +118,11 @@ export const PokemonCard: React.FC<Props> = ({
                 style.fields.includes(selectedFieldId);
 
               return (
-                <button
+                <Toggle
                   key={style.id}
-                  type="button"
+                  variant="outline"
+                  pressed={checked}
                   disabled={!isAvailableInField}
-                  aria-pressed={checked}
                   title={
                     isAvailableInField
                       ? undefined
@@ -186,64 +130,29 @@ export const PokemonCard: React.FC<Props> = ({
                         ? "収集済み（このフィールドでは出現しません）"
                         : "このフィールドでは出現しません"
                   }
-                  onClick={() => handleToggle(style)}
-                  style={{
-                    width: 50,
-                    padding: "5px 0",
-                    textAlign: "center",
-                    borderRadius: 999,
-                    border: !isAvailableInField
-                      ? "1px solid #d0d7de"
-                      : "1px solid #0969da",
-                    background: !isAvailableInField
-                      ? checked
-                        ? "#d0d7de"
-                        : "#f6f8fa"
-                      : checked
-                        ? "#0969da"
-                        : "#fff",
-                    color: !isAvailableInField
-                      ? checked
-                        ? "#57606a"
-                        : "#8c959f"
-                      : checked
-                        ? "#fff"
-                        : "#0969da",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    cursor: isAvailableInField ? "pointer" : "not-allowed",
-                  }}
+                  onPressedChange={() => handleToggle(style)}
+                  className={cn(
+                    "min-w-0 rounded-full px-0 font-semibold",
+                    isAvailableInField
+                      ? "border-primary/50 text-primary hover:bg-primary/10 hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/85"
+                      : "border-dashed text-muted-foreground disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-60 hover:bg-transparent hover:text-muted-foreground data-[state=on]:border-solid data-[state=on]:bg-input"
+                  )}
                 >
                   ★{style.star}
-                </button>
+                </Toggle>
               );
             })}
           </div>
         ) : (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-start",
-              width: 274,
-              maxWidth: "100%",
-            }}
-          >
-            <button
-              type="button"
+          <div className="w-68">
+            <Button
+              variant="outline"
+              className="rounded-full"
               onClick={() => onOpenStyleDialog(pokemon)}
-              style={{
-                padding: "5px 12px",
-                borderRadius: 999,
-                border: "1px solid #8250df",
-                background: "#fbefff",
-                color: "#8250df",
-                fontWeight: 600,
-                fontSize: 13,
-                cursor: "pointer",
-              }}
             >
+              <ListChecksIcon />
               寝顔を選択
-            </button>
+            </Button>
           </div>
         )}
       </div>

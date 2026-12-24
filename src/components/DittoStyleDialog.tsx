@@ -1,6 +1,16 @@
-import React, { useEffect, useId, useRef } from "react";
+import React from "react";
+import { SleepTypeBadge } from "@/components/SleepTypeBadge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
-  SLEEP_TYPE_LABELS,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useLastValue } from "@/hooks/use-last-value";
+import {
   makeStyleKey,
   type PendingUncheck,
   type PokemonDef,
@@ -24,65 +34,15 @@ export const DittoStyleDialog: React.FC<Props> = ({
   onRequestUncheck,
   onClose,
 }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
+  const shown = useLastValue(pokemon);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (pokemon) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [pokemon]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    // Fallback for browsers without <dialog closedby="any"> support
-    if ("closedBy" in HTMLDialogElement.prototype) return;
-
-    const isOutside = (event: PointerEvent) => {
-      const rect = dialog.getBoundingClientRect();
-      return (
-        event.clientX < rect.left ||
-        event.clientX > rect.right ||
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom
-      );
-    };
-
-    let pressedOutside = false;
-    const handlePointerDown = (event: PointerEvent) => {
-      pressedOutside = isOutside(event);
-    };
-    const handlePointerUp = (event: PointerEvent) => {
-      if (pressedOutside && isOutside(event)) {
-        dialog.close();
-      }
-    };
-
-    dialog.addEventListener("pointerdown", handlePointerDown);
-    dialog.addEventListener("pointerup", handlePointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", handlePointerDown);
-      dialog.removeEventListener("pointerup", handlePointerUp);
-    };
-  }, []);
-
-  const handleToggle = (style: SleepStyleDef) => {
-    if (!pokemon) return;
-    const key = makeStyleKey(pokemon.id, style.id);
+  const handleToggle = (target: PokemonDef, style: SleepStyleDef) => {
+    const key = makeStyleKey(target.id, style.id);
     if (collectedSet.has(key)) {
       onRequestUncheck({
         key,
-        pokemonId: pokemon.id,
-        pokemonName: pokemon.name,
+        pokemonId: target.id,
+        pokemonName: target.name,
         styleId: style.id,
         star: style.star,
         styleName: style.name,
@@ -92,163 +52,70 @@ export const DittoStyleDialog: React.FC<Props> = ({
     }
   };
 
-  const visibleStyles = pokemon
+  const visibleStyles = shown
     ? selectedFieldId === "all"
-      ? pokemon.styles
-      : pokemon.styles.filter((s) => s.fields.includes(selectedFieldId))
+      ? shown.styles
+      : shown.styles.filter((s) => s.fields.includes(selectedFieldId))
     : [];
 
-  const collectedCount = pokemon
+  const collectedCount = shown
     ? visibleStyles.filter((s) =>
-        collectedSet.has(makeStyleKey(pokemon.id, s.id))
+        collectedSet.has(makeStyleKey(shown.id, s.id))
       ).length
     : 0;
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="sleepdex-dialog"
-      aria-labelledby={titleId}
-      onClose={onClose}
-      {...({ closedby: "any" } as React.DialogHTMLAttributes<HTMLDialogElement>)}
+    <Dialog
+      open={pokemon !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      {pokemon && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            maxHeight: "min(85dvh, 720px)",
-          }}
-        >
-          <header
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              padding: "14px 16px",
-              borderBottom: "1px solid #d0d7de",
-            }}
-          >
-            <div>
-              <h1
-                id={titleId}
-                style={{
-                  margin: 0,
-                  fontSize: 16,
-                  display: "flex",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 6,
-                }}
-              >
-                <span style={{ fontSize: 12, color: "#57606a", fontWeight: 400 }}>
-                  No.{pokemon.dexNo}
-                </span>
-                <span>{pokemon.name}</span>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 400,
-                    padding: "2px 6px",
-                    borderRadius: 999,
-                    background: "#eaeef2",
-                    color: "#24292f",
-                  }}
-                >
-                  {SLEEP_TYPE_LABELS[pokemon.sleepType]}
-                </span>
-              </h1>
-              <div
-                style={{
-                  marginTop: 4,
-                  fontSize: 12,
-                  color: "#57606a",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                収集状況: {collectedCount}/{visibleStyles.length}
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[min(85dvh,720px)] flex-col gap-0 p-0 sm:max-w-xl"
+      >
+        {shown && (
+          <>
+            <div className="flex items-center justify-between gap-3 border-b p-4">
+              <div className="min-w-0 space-y-1.5">
+                <DialogTitle className="flex flex-wrap items-center gap-2 font-semibold">
+                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                    No.{shown.dexNo}
+                  </span>
+                  <span>{shown.name}</span>
+                  <SleepTypeBadge sleepType={shown.sleepType} />
+                </DialogTitle>
+                <DialogDescription className="text-xs tabular-nums">
+                  収集状況: {collectedCount}/{visibleStyles.length}
+                </DialogDescription>
               </div>
+              <DialogClose asChild>
+                <Button variant="outline">閉じる</Button>
+              </DialogClose>
             </div>
 
-            <form method="dialog">
-              <button
-                type="submit"
-                autoFocus
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: 6,
-                  border: "1px solid #d0d7de",
-                  background: "#f6f8fa",
-                  color: "#24292f",
-                  cursor: "pointer",
-                  fontSize: 13,
-                }}
-              >
-                閉じる
-              </button>
-            </form>
-          </header>
-
-          <ul
-            style={{
-              listStyle: "none",
-              margin: 0,
-              padding: 16,
-              display: "flex",
-              flexDirection: "column",
-              gap: 8,
-              overflowY: "auto",
-            }}
-          >
-            {visibleStyles.map((style) => {
-              const key = makeStyleKey(pokemon.id, style.id);
-              const checked = collectedSet.has(key);
-
-              return (
+            <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-4">
+              {visibleStyles.map((style) => (
                 <li key={style.id}>
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: 10,
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      border: `1px solid ${checked ? "#0969da" : "#d0d7de"}`,
-                      background: checked ? "#f0f7ff" : "#f6f8fa",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => handleToggle(style)}
-                      style={{ marginTop: 3, width: 16, height: 16 }}
+                  <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50 has-data-checked:border-primary/40 has-data-checked:bg-primary/5">
+                    <Checkbox
+                      checked={collectedSet.has(
+                        makeStyleKey(shown.id, style.id)
+                      )}
+                      onCheckedChange={() => handleToggle(shown, style)}
                     />
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span
-                        style={{
-                          display: "flex",
-                          alignItems: "baseline",
-                          flexWrap: "wrap",
-                          gap: 6,
-                        }}
-                      >
-                        <strong style={{ fontSize: 14, color: "#0969da" }}>
-                          ★{style.star}
-                        </strong>
-                        <strong style={{ fontSize: 14, color: "#1f2328" }}>
-                          {style.name ?? `寝顔 ${style.id}`}
-                        </strong>
-                      </span>
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-2 font-medium">
+                      <span className="text-primary">★{style.star}</span>
+                      <span>{style.name ?? `寝顔 ${style.id}`}</span>
                     </span>
                   </label>
                 </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-    </dialog>
+              ))}
+            </ul>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 };

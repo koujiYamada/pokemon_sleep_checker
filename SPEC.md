@@ -8,7 +8,7 @@
 
 - **リポジトリ名:** `pokemon_sleep_checker`（Public）
 - **ホスティング:** GitHub Pages（`https://<user>.github.io/pokemon_sleep_checker/`）
-- **技術スタック:** Astro + React + TypeScript（完全静的配信）
+- **技術スタック:** Astro + React + TypeScript + Tailwind CSS v4 + shadcn/ui（完全静的配信）
 - **データ永続化:** ブラウザの `localStorage`（＋JSONエクスポート/インポートによるバックアップ）
 - **マスタ管理:** JSONファイルを `src/data/` に配置してビルド時にバンドル（キャッシュ事故防止）
 - **CI/CD:** GitHub Actions でデータ検証 → Astroビルド → GitHub Pages デプロイ
@@ -26,16 +26,24 @@ pokemon_sleep_checker/
 │   └── validate-data.mjs           # マスタ/イベントJSONの整合性チェック
 ├── src/
 │   ├── components/
+│   │   ├── ui/                     # shadcn/ui コンポーネント（`npx shadcn@latest add <name>` で追加）
+│   │   ├── DittoStyleDialog.tsx    # 複数寝顔ポケモンの寝顔選択ダイアログ
+│   │   ├── SleepTypeBadge.tsx      # 睡眠タイプの色分けバッジ
 │   │   ├── PokemonCard.tsx         # 通常チップ表示 / 複数寝顔（メタモン等）展開表示
 │   │   └── SleepDexApp.tsx         # メインアイランド（localStorage同期・集計・フィルタ・モーダル）
 │   ├── data/
 │   │   ├── events.json             # イベントピックアップ定義
 │   │   └── master-sleep-styles.json # ポケモン・寝顔・フィールド定義
+│   ├── hooks/
+│   │   └── use-last-value.ts       # ダイアログを閉じる間の表示内容保持
 │   ├── lib/
 │   │   └── types.ts                # 型定義・定数・複合キー生成関数
-│   └── pages/
-│       └── index.astro             # エントリーポイント（JSONをPropsで渡す）
+│   ├── pages/
+│   │   └── index.astro             # エントリーポイント（JSONをPropsで渡す）
+│   └── styles/
+│       └── global.css              # Tailwind読み込み・テーマ変数（色・フォント）
 ├── astro.config.mjs                # site / base 設定
+├── components.json             # shadcn/ui 設定
 └── package.json
 ```
 
@@ -193,7 +201,6 @@ export default defineConfig({
 2. **既存スプレッドシートの収集済みデータの移行:**
    - スプレッドシートの `TRUE` 行を `collectedKeys`（`["0001-0:1", ...]`）に変換して、`Import` 機能で取り込む。
 3. **UI/UXのブラッシュアップ:**
-   - 睡眠タイプ別の色分け（うとうと＝緑系、すやすや＝黄系、ぐっすり＝青系など）
    - フィールド絞り込み時に、該当フィールドに出ない星チップを隠すか薄く表示するかの調整
    - 検索ボックス（ポケモン名・図鑑番号での絞り込み）の追加
    - 解除確認モーダルのキーボード操作（Escapeで閉じる等）やUndoトースト検討
