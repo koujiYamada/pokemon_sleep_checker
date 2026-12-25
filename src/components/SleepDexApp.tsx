@@ -4,13 +4,11 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   DownloadIcon,
-  EyeIcon,
   MenuIcon,
   PencilIcon,
   SlidersHorizontalIcon,
   UploadIcon,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,7 +21,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
@@ -98,8 +95,6 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
   // 誤操作防止のため、起動時は常に参照モード（入力不可）
   const [inputMode, setInputMode] = useState<boolean>(false);
   const [filtersOpen, setFiltersOpen] = useState<boolean>(true);
-  // 開いた直後の位置。ここから一定以上スクロールしたら自動で閉じる
-  const filtersBaseScrollYRef = useRef<number | null>(null);
   const [activeStyleDialogPokemonId, setActiveStyleDialogPokemonId] = useState<
     string | null
   >(null);
@@ -120,27 +115,6 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [collectedSet, hydrated]);
-
-  // スクロールを始めたら絞り込みカードを自動で閉じる
-  useEffect(() => {
-    if (!filtersOpen) return;
-    // 開閉による高さ変化でブラウザがスクロール位置を補正することがあるため、
-    // レイアウトが落ち着いてから基準位置を取る
-    filtersBaseScrollYRef.current = null;
-    const timer = window.setTimeout(() => {
-      filtersBaseScrollYRef.current = window.scrollY;
-    }, 250);
-    const onScroll = () => {
-      const base = filtersBaseScrollYRef.current;
-      if (base === null) return;
-      if (Math.abs(window.scrollY - base) > 8) setFiltersOpen(false);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, [filtersOpen]);
 
   const activeEvent = useMemo(
     () => events.find((e) => e.id === selectedEventId) ?? null,
@@ -373,40 +347,45 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
     <div className="mx-auto max-w-4xl px-3 pb-10 sm:px-4">
       {/* タイトル・メニュー・絞り込みをまとめて上部に固定 */}
       <div className="sticky top-0 z-10 mb-4 bg-background pb-2">
-        <header className="flex items-center justify-between py-3">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-bold tracking-tight">
-              ポケスリ寝顔トラッカー
-            </h1>
-            {inputMode && (
-              <Badge className="bg-amber-100 text-amber-900">
-                <PencilIcon />
-                入力モード
-              </Badge>
-            )}
+        <header className="flex items-center justify-between gap-2 py-3">
+          <h1 className="min-w-0 truncate text-base font-bold tracking-tight sm:text-lg">
+            ポケスリ寝顔トラッカー
+          </h1>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <label
+              className={cn(
+                "flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-sm whitespace-nowrap transition-colors select-none",
+                inputMode
+                  ? "bg-amber-100 font-semibold text-amber-900"
+                  : "text-muted-foreground"
+              )}
+            >
+              <PencilIcon className="hidden size-4 sm:block" />
+              入力モード
+              <Switch
+                checked={inputMode}
+                onCheckedChange={setInputMode}
+                className="data-checked:bg-amber-600"
+              />
+            </label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="メニュー">
+                  <MenuIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={exportJson}>
+                  <DownloadIcon />
+                  Export
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
+                  <UploadIcon />
+                  Import
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="メニュー">
-                <MenuIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setInputMode((prev) => !prev)}>
-                {inputMode ? <EyeIcon /> : <PencilIcon />}
-                {inputMode ? "参照モードに戻す" : "入力モードにする"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={exportJson}>
-                <DownloadIcon />
-                Export
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
-                <UploadIcon />
-                Import
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
           <input
             ref={fileInputRef}
             type="file"
@@ -479,29 +458,6 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
                   </Select>
 
                   <Select
-                    value={selectedSleepType}
-                    onValueChange={(value) =>
-                      setSelectedSleepType(value as "all" | SleepType)
-                    }
-                  >
-                    <SelectTrigger aria-label="睡眠タイプ" className="w-full sm:w-auto">
-                      <SelectValue>
-                        {selectedSleepType === "all"
-                          ? "全睡眠タイプ"
-                          : SLEEP_TYPE_LABELS[selectedSleepType]}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectItem value="all">全睡眠タイプ</SelectItem>
-                      {SLEEP_TYPE_LIST.map((st) => (
-                        <SelectItem key={st} value={st}>
-                          {SLEEP_TYPE_LABELS[st]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  <Select
                     value={selectedEventId}
                     onValueChange={(value) => {
                       setSelectedEventId(value);
@@ -510,7 +466,7 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
                   >
                     <SelectTrigger
                       aria-label="イベント"
-                      className="w-full min-w-0 sm:w-auto"
+                      className="col-span-2 w-full min-w-0 sm:w-auto"
                     >
                       <SelectValue>{activeEvent?.name ?? "イベント未選択"}</SelectValue>
                     </SelectTrigger>

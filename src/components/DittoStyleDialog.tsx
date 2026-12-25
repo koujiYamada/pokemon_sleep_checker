@@ -1,10 +1,8 @@
 import React from "react";
 import { SleepTypeBadge } from "@/components/SleepTypeBadge";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -55,28 +53,21 @@ export const DittoStyleDialog: React.FC<Props> = ({
       }}
     >
       <DialogContent
-        showCloseButton={false}
         className="flex max-h-[min(85dvh,720px)] flex-col gap-0 p-0 sm:max-w-xl"
       >
         {shown && (
           <>
-            <div className="flex items-center justify-between gap-3 border-b p-4">
-              <div className="min-w-0 space-y-1.5">
-                <DialogTitle className="flex flex-wrap items-center gap-2 font-semibold">
-                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                    No.{shown.dexNo}
-                  </span>
-                  <span>{shown.name}</span>
-                  <SleepTypeBadge sleepType={shown.sleepType} />
-                </DialogTitle>
-                <DialogDescription className="text-xs tabular-nums">
-                  収集状況: {collectedCount}/{visibleStyles.length}
-                  {!inputMode && "（参照モード）"}
-                </DialogDescription>
-              </div>
-              <DialogClose asChild>
-                <Button variant="outline">閉じる</Button>
-              </DialogClose>
+            <div className="flex flex-wrap items-center gap-2 border-b p-4 pr-12">
+              <DialogTitle className="flex flex-wrap items-center gap-2 font-semibold">
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  No.{shown.dexNo}
+                </span>
+                <span>{shown.name}</span>
+                <SleepTypeBadge sleepType={shown.sleepType} />
+              </DialogTitle>
+              <DialogDescription className="text-xs tabular-nums">
+                {collectedCount}/{visibleStyles.length}
+              </DialogDescription>
             </div>
 
             <ul className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-4">
