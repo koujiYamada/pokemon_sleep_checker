@@ -56,6 +56,53 @@ const SLEEP_TYPE_TILE_CLASSES: Record<SleepType, string> = {
 };
 
 const STORAGE_KEY = "sleepdex_collected_v1";
+const FILTERS_STORAGE_KEY = "sleepdex_filters_v1";
+
+type SavedFilters = {
+  selectedFieldId?: string;
+  selectedEventId?: string;
+  onlyUncollected?: boolean;
+  onlyEventTargets?: boolean;
+};
+
+function loadInitialFilters(
+  validFieldIds: Set<string>,
+  validEventIds: Set<string>
+): Required<SavedFilters> {
+  const defaults: Required<SavedFilters> = {
+    selectedFieldId: "all",
+    selectedEventId: "none",
+    onlyUncollected: false,
+    onlyEventTargets: false,
+  };
+  if (typeof window === "undefined") return defaults;
+  try {
+    const raw = window.localStorage.getItem(FILTERS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as SavedFilters;
+    const selectedFieldId =
+      typeof parsed.selectedFieldId === "string" &&
+      (parsed.selectedFieldId === "all" || validFieldIds.has(parsed.selectedFieldId))
+        ? parsed.selectedFieldId
+        : "all";
+    const selectedEventId =
+      typeof parsed.selectedEventId === "string" &&
+      (parsed.selectedEventId === "none" || validEventIds.has(parsed.selectedEventId))
+        ? parsed.selectedEventId
+        : "none";
+    const onlyUncollected = Boolean(parsed.onlyUncollected);
+    const onlyEventTargets =
+      selectedEventId !== "none" && Boolean(parsed.onlyEventTargets);
+    return {
+      selectedFieldId,
+      selectedEventId,
+      onlyUncollected,
+      onlyEventTargets,
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 type Props = {
   master: MasterData;
@@ -103,8 +150,16 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
 
   useEffect(() => {
     setCollectedSet(loadInitialKeys());
+    const savedFilters = loadInitialFilters(
+      new Set(master.fields.map((f) => f.id)),
+      new Set(events.map((e) => e.id))
+    );
+    setSelectedFieldId(savedFilters.selectedFieldId);
+    setSelectedEventId(savedFilters.selectedEventId);
+    setOnlyUncollected(savedFilters.onlyUncollected);
+    setOnlyEventTargets(savedFilters.onlyEventTargets);
     setHydrated(true);
-  }, []);
+  }, [master.fields, events]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -115,6 +170,17 @@ export const SleepDexApp: React.FC<Props> = ({ master, events }) => {
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [collectedSet, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const payload: Required<SavedFilters> = {
+      selectedFieldId,
+      selectedEventId,
+      onlyUncollected,
+      onlyEventTargets,
+    };
+    window.localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(payload));
+  }, [selectedFieldId, selectedEventId, onlyUncollected, onlyEventTargets, hydrated]);
 
   const activeEvent = useMemo(
     () => events.find((e) => e.id === selectedEventId) ?? null,
